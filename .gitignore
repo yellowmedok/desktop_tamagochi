@@ -1,0 +1,8 @@
+# Секрети (паролі Wi-Fi, токени Telegram, ключі API)
+firmware/secrets.h
+.env
+
+# Системні файли macOS та Python
+.DS_Store
+__pycache__/
+venv/
