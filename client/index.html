@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Тамагочі">
+<title>Weather-Sync Tamagotchi: керування</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #000000;
+    --panel: #11151a;
+    --line: #232b33;
+    --text: #e8eef2;
+    --muted: #8a97a3;
+    --slime: #5be37d;
+    --sleep: #5b8cff;
+    --warn: #ff9a3c;
+    --cold: #7fd8ff;
+    --bad: #ff5252;
+    --font: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+  body { min-height: 100vh; display: flex; justify-content: center; padding: 20px 16px 40px; }
+  main { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 1.15rem; font-weight: 800; margin: 0; }
+  .conn { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #555; }
+  .dot.on { background: var(--slime); }
+  .dot.wait { background: var(--warn); }
+
+  /* Кругле «віконце» як на GC9A01 */
+  .screen-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .screen { position: relative; width: min(78vw, 300px); aspect-ratio: 1; border-radius: 50%;
+            background: #000; border: 3px solid var(--line); }
+  .screen svg.arcs { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .arc-bg { fill: none; stroke: #1b2229; stroke-width: 9; stroke-linecap: round; }
+  .arc-fg { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .6s ease, stroke .3s; }
+  .pet { position: absolute; inset: 0; display: grid; place-items: center; }
+  .pet img, .pet svg { grid-area: 1 / 1; width: 46%; height: auto; image-rendering: pixelated; display: block; }
+  .pet img.off { visibility: hidden; }
+  .pet svg { display: none; }
+  .pet.fallback svg { display: block; }
+  .weather { position: absolute; top: 5%; left: 0; right: 0; text-align: center; font-size: .85rem; color: var(--muted); }
+  .state-label { font-weight: 800; font-size: 1.05rem; }
+  .msg { min-height: 1.3em; font-size: .95rem; font-weight: 800; color: var(--warn); text-align: center; }
+  .age { font-size: .8rem; color: var(--muted); min-height: 1.2em; }
+  .age.stale { color: var(--warn); }
+
+  .stats { display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 1px solid var(--line);
+           border-radius: 14px; padding: 16px; }
+  .row { display: grid; grid-template-columns: 78px 1fr 44px; align-items: center; gap: 10px; font-size: .95rem; }
+  .bar { height: 10px; border-radius: 6px; background: #1b2229; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--slime); transition: width .6s ease, background .3s; }
+  .bar > i.low { background: var(--bad); }
+  .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  button { font: inherit; font-weight: 800; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 14px; padding: 16px 6px; cursor: pointer; transition: transform .08s, border-color .15s; }
+  button:hover:not(:disabled) { border-color: var(--slime); }
+  button:active:not(:disabled) { transform: scale(.96); }
+  button:focus-visible { outline: 3px solid var(--cold); outline-offset: 2px; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .actions span { display: block; font-size: 1.5rem; margin-bottom: 4px; }
+
+  .test { background: var(--panel); border: 1px dashed var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .test[hidden] { display: none; }
+  .test h2 { margin: 0; font-size: .85rem; color: var(--muted); font-weight: 600; text-align: center; }
+  .test .row2 { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .test button { padding: 8px 12px; font-size: .85rem; border-radius: 999px; }
+  .toast { min-height: 1.4em; text-align: center; font-size: .9rem; color: var(--slime); }
+  .toast.err { color: var(--bad); }
+  .toast.warn { color: var(--warn); }
+  footer { text-align: center; font-size: .8rem; color: var(--muted); }
+  footer button { all: unset; cursor: pointer; text-decoration: underline; color: var(--muted); }
+  footer button:focus-visible { outline: 3px solid var(--cold); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Мій тамагочі</h1>
+    <div class="conn"><span class="dot wait" id="dot"></span><span id="connText">Підключення…</span></div>
+  </header>
+
+  <section class="screen-wrap" aria-label="Стан персонажа">
+    <div class="screen">
+      <svg class="arcs" viewBox="0 0 240 240" aria-hidden="true">
+        <path class="arc-bg" pathLength="100" d="M 50.6 202.7 A 108 108 0 0 1 50.6 37.3"/>
+        <path class="arc-fg" id="arcHunger" pathLength="100" stroke="#5be37d" stroke-dasharray="0 100" d="M 50.6 202.7 A 108 108 0 0 1 50.6 37.3"/>
+        <path class="arc-bg" pathLength="100" d="M 189.4 202.7 A 108 108 0 0 0 189.4 37.3"/>
+        <path class="arc-fg" id="arcEnergy" pathLength="100" stroke="#5be37d" stroke-dasharray="0 100" d="M 189.4 202.7 A 108 108 0 0 0 189.4 37.3"/>
+      </svg>
+      <div class="weather" id="weather">—</div>
+      <div class="pet" id="pet">
+        <!-- Запасний слайм, якщо спрайта ще немає у assets/sprites/ -->
+        <svg id="blob" viewBox="0 0 100 100" aria-hidden="true">
+          <path id="blobBody" d="M12 78 C6 50 24 22 50 22 C76 22 94 50 88 78 C86 86 14 86 12 78 Z" fill="#5be37d"/>
+          <ellipse id="eyeL" cx="37" cy="54" rx="6" ry="6" fill="#000"/>
+          <ellipse id="eyeR" cx="63" cy="54" rx="6" ry="6" fill="#000"/>
+          <path id="mouth" d="M42 68 Q50 74 58 68" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <div class="state-label" id="stateLabel">Чекаємо дані від пристрою</div>
+    <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    <div class="age" id="age"></div>
+  </section>
+
+  <section class="stats" aria-label="Показники">
+    <div class="row"><span>Ситість</span><div class="bar"><i id="bHunger"></i></div><span class="val" id="vHunger">—</span></div>
+    <div class="row"><span>Настрій</span><div class="bar"><i id="bHappy"></i></div><span class="val" id="vHappy">—</span></div>
+    <div class="row"><span>Енергія</span><div class="bar"><i id="bEnergy"></i></div><span class="val" id="vEnergy">—</span></div>
+  </section>
+
+  <section class="actions" aria-label="Керування">
+    <button id="btnFeed" disabled><span>🍎</span>Погодувати</button>
+    <button id="btnPlay" disabled><span>🎾</span>Пограти</button>
+    <button id="btnSleep" disabled><span>🌙</span><b id="sleepText">Спати</b></button>
+  </section>
+
+  <section class="test" id="testpanel" hidden aria-label="Тестові сценарії">
+    <h2>Тестові сценарії (для показу роботи)</h2>
+    <div class="row2">
+      <button type="button" data-w="sun">☀️ Сонце</button>
+      <button type="button" data-w="clouds">☁️ Хмарно</button>
+      <button type="button" data-w="rain">🌧️ Дощ</button>
+      <button type="button" data-w="snow">❄️ Сніг</button>
+    </div>
+    <div class="row2">
+      <button type="button" data-s="hungry">🍽️ Голодний</button>
+      <button type="button" data-s="sad">😢 Сумний</button>
+      <button type="button" data-s="tired">😴 Втомлений</button>
+      <button type="button" data-s="reset">🔄 Все добре</button>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <footer>
+    Брокер: broker.hivemq.com · топіки weather_tama_44/status та weather_tama_44/cmd<br>
+    <button id="demo" type="button">Показати тестові дані (без пристрою)</button>
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var BROKER = "wss://broker.hivemq.com:8884/mqtt";
+  var T_STATUS = "weather_tama_44/status";
+  var T_CMD = "weather_tama_44/cmd";
+  var T_WEATHER = "weather_tama_44/weather";   // лише читаємо: "тип,температура", публікує бекенд погоди
+  // Якщо index.html лежить у client/, спрайти на рівень вище:
+  var SPRITES = "../assets/sprites/";   // тут лежать спрайти жабки
+  var STALE_AFTER_S = 45; // пристрій шле статус кожні 15 с
+  var DEMO_SPEED = 1;     // у тестовому режимі час іде у стільки разів швидше за пристрій (1 = як на пристрої, оновлення кожні 30 с)
+  var REACTION_MS = 2000; // скільки мс показувати картинку eat / play після натискання кнопки
+
+  var WEATHER = {
+    sun: "☀️ Сонячно", rain: "🌧️ Дощ", snow: "❄️ Сніг", clouds: "☁️ Хмарно"
+  };
+  var STATES = {
+    happy_open:  { label: "Все гаразд",       color: "#5be37d", mouth: "M42 68 Q50 76 58 68" },
+    happy_blink: { label: "Все гаразд",       color: "#5be37d", mouth: "M42 68 Q50 76 58 68" },
+    sad:         { label: "Йому сумно",       color: "#ff9a3c", mouth: "M42 72 Q50 64 58 72" },
+    hungry:      { label: "Він голодний",     color: "#ff9a3c", mouth: "M42 70 L58 70" },
+    sleep:       { label: "Спить",            color: "#5b8cff", mouth: "M44 70 Q50 72 56 70" },
+    rain:        { label: "Йде дощ",          color: "#5be37d", mouth: "M42 68 Q50 74 58 68" },
+    snow:        { label: "Холодно",          color: "#7fd8ff", mouth: "M44 70 Q47 66 50 70 Q53 74 56 70" },
+    eat:         { label: "Смакота!",         color: "#5be37d", mouth: "M42 66 Q50 82 58 66" },
+    play:        { label: "Граємось!",        color: "#5be37d", mouth: "M42 66 Q50 82 58 66" }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null;       // останній статус
+  var lastMsgAt = 0;
+  var blinking = false;
+  var currentSprite = "";
+  var temp = null;          // температура з топіка погоди (ціле число) або null, якщо ще не приходила
+  var weatherType = "";     // тип погоди з топіка погоди (запасний, поки немає статусу)
+  var demo = false;         // тестовий режим: команди виконуються лише на сторінці
+  var connected = false;
+  var reaction = null;      // "eat" або "play", поки триває реакція
+  var reactionUntil = 0;
+  var client = null;
+
+  function clamp(n) { n = Number(n); if (isNaN(n)) n = 0; return Math.max(0, Math.min(100, Math.round(n))); }
+
+  function pickSprite(s) {
+    if (reaction && Date.now() < reactionUntil) return reaction;
+    if (s.sleeping) return "sleep";
+    if (s.hunger < 30) return "hungry";
+    if (s.happy < 30) return "sad";
+    if (s.weather === "rain") return "rain";
+    if (s.weather === "snow") return "snow";
+    return blinking ? "happy_blink" : "happy_open";
+  }
+
+  // Показати реакцію (eat / play) на REACTION_MS мс, потім повернутись до звичайного стану
+  function react(name) {
+    reaction = name;
+    reactionUntil = Date.now() + REACTION_MS;
+    render();
+    setTimeout(render, REACTION_MS + 50);
+  }
+
+  function setBar(barId, valId, v) {
+    $(barId).style.width = v + "%";
+    $(barId).classList.toggle("low", v < 30);
+    $(valId).textContent = v + "%";
+  }
+
+  // Усі 9 картинок створюються один раз і лежать одна на одній: перемикається лише видимість.
+  // Так немає блимання при зміні стану. Запасний слайм показується тільки якщо файлу немає.
+  var IMG_NAMES = ["happy_open", "happy_blink", "sad", "hungry", "sleep", "rain", "snow", "eat", "play"];
+  var imgs = {};
+  var missing = {};
+  IMG_NAMES.forEach(function (n) {
+    var im = new Image();
+    im.alt = "Персонаж";
+    im.width = 100; im.height = 100;
+    im.className = "off";
+    im.addEventListener("error", function () { missing[n] = true; if (currentSprite === n) $("pet").classList.add("fallback"); });
+    im.src = SPRITES + n + ".png";
+    imgs[n] = im;
+    $("pet").insertBefore(im, $("blob"));
+  });
+
+  function setSprite(name) {
+    if (name === currentSprite) return;
+    currentSprite = name;
+    IMG_NAMES.forEach(function (n) { imgs[n].className = n === name ? "" : "off"; });
+    $("pet").classList.toggle("fallback", !!missing[name]);
+  }
+
+  function showWeather(type) {
+    var t = WEATHER[type] || "—";
+    if (temp !== null) t += " " + (temp > 0 ? "+" : "") + temp + "°C";
+    $("weather").textContent = t;
+  }
+
+  function handleWeather(raw) {
+    var parts = String(raw).trim().split(",");
+    var n = parseInt(parts[1], 10);
+    if (!WEATHER[parts[0]] || isNaN(n)) return;      // очікуємо формат "rain,12"
+    weatherType = parts[0];
+    temp = n;
+    showWeather(state ? state.weather : weatherType);
+  }
+
+  function render() {
+    if (!state) {
+      setSprite(reaction && Date.now() < reactionUntil ? reaction : "happy_open");
+      return;
+    }
+    var s = state;
+    setBar("bHunger", "vHunger", s.hunger);
+    setBar("bHappy", "vHappy", s.happy);
+    setBar("bEnergy", "vEnergy", s.energy);
+
+    var arcH = $("arcHunger"), arcE = $("arcEnergy");
+    arcH.setAttribute("stroke-dasharray", s.hunger + " 100");
+    arcE.setAttribute("stroke-dasharray", s.energy + " 100");
+    arcH.setAttribute("stroke", s.hunger < 30 ? "#ff5252" : "#5be37d");
+    arcE.setAttribute("stroke", s.energy < 30 ? "#ff5252" : "#5be37d");
+
+    showWeather(s.weather);
+    $("sleepText").textContent = s.sleeping ? "Розбудити" : "Спати";
+
+    var name = pickSprite(s);
+    var st = STATES[name];
+    var label = st.label;
+    var tired = !s.sleeping && s.energy < 30;
+    if (tired) {
+      if (name === "hungry") label = "Він голодний і хоче спати";
+      else if (name === "sad") label = "Йому сумно і він хоче спати";
+      else if (name === "happy_open" || name === "happy_blink" || name === "rain" || name === "snow" || name === "play" || name === "eat") label = "Він хоче спати";
+    }
+    $("stateLabel").textContent = label;
+
+    // Запасний слайм
+    $("blobBody").setAttribute("fill", st.color);
+    $("mouth").setAttribute("d", st.mouth);
+    var closed = (name === "happy_blink" || name === "sleep");
+    ["eyeL", "eyeR"].forEach(function (id) {
+      $(id).setAttribute("ry", closed ? 1.5 : 6);
+    });
+
+    setSprite(name);
+  }
+
+
+  function handleStatus(raw) {
+    var o;
+    try { o = JSON.parse(raw); } catch (e) { return; }
+    if (!o || typeof o !== "object") return;
+    state = {
+      hunger: clamp(o.hunger),
+      happy: clamp(o.happy),
+      energy: clamp(o.energy),
+      sleeping: o.sleeping === true,
+      weather: String(o.weather || "")
+    };
+    lastMsgAt = Date.now();
+    render();
+  }
+
+  // Підпис «оновлено N с тому»
+  setInterval(function () {
+    var el = $("age");
+    if (!lastMsgAt) { el.textContent = ""; return; }
+    var s = Math.round((Date.now() - lastMsgAt) / 1000);
+    var stale = s > STALE_AFTER_S;
+    el.classList.toggle("stale", stale);
+    el.textContent = stale
+      ? "Пристрій давно не виходив на зв’язок (" + s + " с)"
+      : "Оновлено " + s + " с тому";
+  }, 1000);
+
+  // Моргання кожні 3,5 с, як на пристрої
+  setInterval(function () {
+    if (!state || currentSprite !== "happy_open") return;   // моргає лише у звичайному стані
+    blinking = true; render();
+    setTimeout(function () { blinking = false; render(); }, 200);
+  }, 3500);
+
+  var msgTimer = null;
+  function showMsg(text) {
+    var el = $("msg");
+    el.textContent = text;
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () { el.textContent = ""; }, 4000);
+  }
+
+  var toastTimer = null;
+  function toast(text, isErr, isWarn) {
+    var el = $("toast");
+    el.textContent = text;
+    el.classList.toggle("err", !!isErr);
+    el.classList.toggle("warn", !!isWarn);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.textContent = ""; }, 3500);
+  }
+
+  function setConn(kind, text) {
+    $("dot").className = "dot " + kind;
+    $("connText").textContent = text;
+    connected = kind === "on";
+    updateButtons();
+  }
+
+  function updateButtons() {
+    $("testpanel").hidden = !demo;
+    ["btnFeed", "btnPlay", "btnSleep"].forEach(function (id) { $(id).disabled = !(connected || demo); });
+  }
+
+  // Імітація пристрою для тестового режиму (за правилами з README)
+  function simulate(cmd) {
+    if (!state) return;
+    if (cmd === "feed") { state.sleeping = false; state.hunger = clamp(state.hunger + 20); state.happy = clamp(state.happy + 5); }
+    else if (cmd === "play" && state.energy >= 15) {
+      state.sleeping = false;                       // гра будить
+      state.happy = clamp(state.happy + 20); state.energy = clamp(state.energy - 15); state.hunger = clamp(state.hunger - 5);
+    }
+    else if (cmd === "sleep") { state.sleeping = !state.sleeping; }
+    lastMsgAt = Date.now();
+    render();
+  }
+
+  function send(cmd, label) {
+    if (demo) { simulate(cmd); toast("Тест: " + label); return; }
+    if (!client || !client.connected) { toast("Немає з’єднання з брокером", true); return; }
+    client.publish(T_CMD, cmd, { qos: 0 }, function (err) {
+      if (err) toast("Не вдалося надіслати команду", true);
+      else toast("Надіслано: " + label);
+    });
+  }
+
+  render();
+
+  $("btnFeed").addEventListener("click", function () { send("feed", "погодувати"); react("eat"); });
+  $("btnPlay").addEventListener("click", function () {
+    if (state && state.energy < 15) {               // за README гра вимагає energy >= 15
+      showMsg("Я змучився, хочу спати 😴 Дай мені поспати");
+      return;
+    }
+    send("play", "пограти");
+    react("play");
+  });
+  $("btnSleep").addEventListener("click", function () {
+    send("sleep", state && state.sleeping ? "розбудити" : "спати");
+  });
+
+  $("demo").addEventListener("click", function () {
+    if (demo) {                       // вихід із тестового режиму
+      demo = false; state = null; lastMsgAt = 0; currentSprite = ""; temp = null;
+      $("weather").textContent = "—";
+      $("demo").textContent = "Показати тестові дані (без пристрою)";
+      updateButtons(); render();
+      toast("Тестовий режим вимкнено, чекаємо дані від пристрою");
+      return;
+    }
+    var w = ["sun", "rain", "snow", "clouds"];
+    demo = true;
+    temp = Math.round(Math.random() * 30 - 8);
+    handleStatus(JSON.stringify({
+      hunger: 40 + Math.round(Math.random() * 40),
+      happy: 40 + Math.round(Math.random() * 40),
+      energy: 40 + Math.round(Math.random() * 40),
+      sleeping: false,
+      weather: w[Math.floor(Math.random() * w.length)]
+    }));
+    $("demo").textContent = "Вимкнути тестовий режим";
+    updateButtons();
+    toast("Тестовий режим: кнопки працюють лише на сторінці");
+  });
+
+  var TEST_TEMP = { sun: 22, clouds: 11, rain: 9, snow: -3 };
+  document.querySelectorAll("#testpanel button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (!demo || !state) return;
+      var w = b.getAttribute("data-w"), sc = b.getAttribute("data-s");
+      if (w) { state.weather = w; temp = TEST_TEMP[w]; }
+      if (sc === "hungry") { state.sleeping = false; state.hunger = 20; }
+      if (sc === "sad") { state.sleeping = false; state.happy = 20; }
+      if (sc === "tired") { state.energy = 10; }
+      if (sc === "reset") { state.sleeping = false; state.hunger = 80; state.happy = 80; state.energy = 80; }
+      reaction = null;
+      lastMsgAt = Date.now();
+      render();
+    });
+  });
+
+  // У тестовому режимі правила "кожні 30 с" з README виконуються у DEMO_SPEED разів частіше
+  setInterval(function () {
+    if (!demo || !state) return;
+    var bad = state.weather === "rain" || state.weather === "snow";
+    if (state.sleeping) {
+      state.energy = clamp(state.energy + 8);
+      state.hunger = clamp(state.hunger - 2);
+    } else {
+      state.hunger = clamp(state.hunger - 3);
+      state.energy = clamp(state.energy - 2);
+      state.happy = clamp(state.happy - (bad ? 4 : 2));
+    }
+    lastMsgAt = Date.now();
+    render();
+  }, 30000 / DEMO_SPEED);
+
+  // PWA: реєструємо service worker (працює лише на https або localhost)
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+
+  if (typeof mqtt === "undefined") {
+    setConn("wait", "Не завантажилась бібліотека MQTT");
+    toast("Перевір інтернет і онови сторінку", true);
+    return;
+  }
+
+  client = mqtt.connect(BROKER, {
+    clientId: "tama_web_" + Math.random().toString(16).slice(2, 10),
+    reconnectPeriod: 3000,
+    connectTimeout: 8000,
+    clean: true
+  });
+
+  client.on("connect", function () {
+    setConn("on", "Підключено");
+    client.subscribe([T_STATUS, T_WEATHER], function (err) {
+      if (err) toast("Не вдалося підписатися на топіки", true);
+    });
+  });
+  client.on("reconnect", function () { setConn("wait", "Перепідключення…"); });
+  client.on("close", function () { setConn("wait", "Немає з’єднання"); });
+  client.on("error", function () { setConn("wait", "Помилка з’єднання"); });
+  client.on("message", function (topic, payload) {
+    if (topic === T_WEATHER && !demo) handleWeather(payload.toString());
+    if (topic === T_STATUS && !demo) handleStatus(payload.toString());   // у тестовому режимі справжні статуси ігноруємо
+  });
+})();
+</script>
+</body>
+</html>
