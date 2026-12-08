@@ -27,7 +27,7 @@ const char* TOPIC_STATUS  = "weather_tama_44/status";  // Вихід: JSON зі 
 // Інвертовано, щоб YES було зліва, а NO/CANCEL — справа
 #define INVERT_YESNO    true
 
-// Час утримання для підтвердження дії (800 мс — оптимальний стандарт UI)
+// Час утримання для підтвердження дії (500 мс — оптимальний стандарт UI)
 #define HOLD_CONFIRM_MS 500
 
 Adafruit_GC9A01A tft = Adafruit_GC9A01A(TFT_CS, TFT_DC, TFT_MOSI, TFT_SCLK, TFT_RST);
@@ -126,12 +126,13 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   if (t == TOPIC_WEATHER) {
     int comma = msg.indexOf(',');
     if (comma > 0) {
+      String prevType = weatherType;
       weatherType = msg.substring(0, comma);
       weatherType.toLowerCase();
       weatherTemp = msg.substring(comma + 1).toInt();
       lastWeatherUpdate = "MQTT Live";
 
-      if (weatherType == "rain" || weatherType == "snow") {
+      if (weatherType != prevType && (weatherType == "rain" || weatherType == "snow")) {
         happy = max(0, happy - 5);
       }
       if (currentScreen == 0) {
