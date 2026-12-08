@@ -1,6 +1,6 @@
 // Service worker: щоб застосунок відкривався й без мережі (картинки й сторінка беруться з кешу).
 // MQTT працює через WebSocket і кешуванню не підлягає: без інтернету керування й статус недоступні.
-var CACHE = "tama-v2";
+var CACHE = "tama-v3";
 var MQTT_LIB = "https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js";
 var FILES = [
   "./", "./index.html", "./manifest.webmanifest",
